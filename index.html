@@ -249,7 +249,7 @@ if(!ST.dyn)ST.dyn={on:false,keep:2,turn:"33, 50, 75, 100, 150, 200",river:"25, 5
 function initRanges(){RANGES=ST.rt.map(t=>{try{return mkRange(t)}catch(e){return mkRange("")}})}
 
 function drawSetup(){
- $("coreNote").textContent="v14 · "+(MT_OK?HC+" cores":"1 core");
+ $("coreNote").textContent="v15 · "+(MT_OK?HC+" cores":"1 core");
  $("spotName").textContent=ST.spotName;$("spotSub").textContent=ST.spotSub;
  const b=ST.board;$("boardBtn").innerHTML=[0,1,2,3,4].map(i=>b[i]?cardH(b[i]):'<span class="card empty">'+(i<3?"":"+")+'<\/span>').join("");
  $("pot").value=ST.pot;$("stack").value=ST.stack;

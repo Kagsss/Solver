@@ -129,7 +129,7 @@ svg text{fill:var(--dim);font-size:11px}
   <div class="row" style="margin-top:8px"><button class="btn grow" id="szEdit">Edit sizes</button><button class="btn" id="szReset">Reset to cash sizes</button></div>
   <div id="custom">
   <div id="sizes"></div>
-  <div class="row" style="margin-top:8px"><div class="field grow"><label for="cap">Raises per street</label><input id="cap" type="number" inputmode="numeric" min="0" max="4"></div><div class="field grow"><label for="thr">All-in when bet uses this share of stack</label><input id="thr" type="number" inputmode="decimal" step="0.01"></div></div>
+  <div class="row" style="margin-top:8px"><div class="field grow"><label for="cap">Raises per street</label><input id="cap" type="number" inputmode="numeric" min="0" max="4"></div><div class="field grow"><label for="thr">A bet or raise this big (share of stack) becomes all-in</label><input id="thr" type="number" inputmode="decimal" step="0.01"></div></div>
   <p class="note">Sizes are % of pot, separated by commas. Raise sizes are % of the pot after calling. Type allin for a shove. Leave a box empty for none.</p></div></div>
  <div class="panel"><h2>Accuracy and speed</h2>
   <div class="small dim" style="margin-bottom:6px">Flop solves stop when exploitability is under</div>
@@ -139,7 +139,7 @@ svg text{fill:var(--dim);font-size:11px}
   <div class="small dim" style="margin:10px 0 6px">Turn and river solves stop under</div>
   <div class="chips" id="targets2"></div>
   <div class="row" style="margin-top:10px"><div class="field grow"><label for="iters">Max iterations</label><input id="iters" type="number" inputmode="numeric"></div><div class="field grow"><label for="cores">Cores</label><input id="cores" type="number" inputmode="numeric" min="1"></div><div class="field grow"><label for="mem">Memory limit, MB</label><input id="mem" type="number" inputmode="numeric"></div></div>
-  <div id="tuneRow" style="margin-top:10px"><button class="btn" id="tuneBtn" style="width:100%">Tune for this phone</button><div class="small dim" id="tuneOut" style="margin-top:6px">Times a few iterations at different core counts and keeps the fastest. Takes under a minute.</div></div></div>
+  <div id="tuneRow" style="margin-top:10px"><button class="btn" id="tuneBtn" style="width:100%">Tune for this phone</button><div class="small dim" id="tuneOut" style="margin-top:6px">Times a few iterations of the current spot at different core counts and keeps the fastest. The result is saved; no need to repeat it.</div></div></div>
  <div class="bottom"><div><button class="btn pri big" id="solveBtn">Solve</button></div></div>
 </div>
 
@@ -221,7 +221,7 @@ const rangeCombos=r=>{let n=0;for(let i=0;i<169;i++)n+=r.w[i]*cellCombos(i);retu
 const mkRange=t=>{const r=parseRange(t);if(!r.raw)r.text=rangeText(r.w);return r};
 
 // ---------------------------------------------------------------- setup state
-const CASH={flop:["30","30","60","60"],turn:["33, 50, 75, 150","33, 50, 75, 150","60, allin","60, allin"],river:["33, 50, 75, 133, allin","50, 75, 150, allin","60, allin","60, allin"],cap:1};
+const CASH={flop:["30","30","60","60"],turn:["33, 50, 75, 150","33, 50, 75, 150","60, allin","60, allin"],river:["33, 50, 75, 133, allin","50, 75, 150, allin","60, allin","60, allin"],cap:2};
 const TARGETS=[2.5,1,0.5,0.25],TARGETS2=[0.25,0.1,0.05],FLOPS=["30","50","75"],clone=o=>JSON.parse(JSON.stringify(o));
 const szList=v=>v.split(/[,\s%]+/).filter(Boolean);
 const szShow=v=>szList(v).map(t=>/^a/i.test(t)?"all-in":"b"+t).join(" ")||"none";
@@ -238,13 +238,13 @@ function autoPot(s){const a=s.n.split(", ").map(x=>x.split(" ")),kinds=a.map(x=>
 function pfrOf(s){const a=s.n.split(", ").map(x=>x.split(" ")).filter(x=>x[1]!="call");const i=s.pl.indexOf(a[a.length-1][0]);return i<0?1:i}
 const DEF_OOP="22-99,A2s-A9s,K2s-KJs,Q2s-QJs,J4s-JTs,T6s-T9s,96s-98s,85s-87s,75s-76s,64s-65s,53s-54s,43s,A2o-AJo,K8o-KQo,Q9o-QJo,J9o-JTo,T9o,98o";
 const DEF_IP="22+,A2s+,K2s+,Q5s+,J7s+,T7s+,97s+,86s+,75s+,65s,54s,A7o+,K9o+,QTo+,JTo";
-let ST={board:["Qs","Jh","2h"],pot:5.5,stack:97.5,names:["BB","BTN"],rt:[DEF_OOP,DEF_IP],sizes:clone(CASH),showSizes:false,thr:0.67,target:0.5,target2:0.1,flopMode:"fast",donk:{flop:false,turn:false,river:true},donkSz:{turn:"",river:""},pfr:1,iters:500,
+let ST={board:["Qs","Jh","2h"],pot:5.5,stack:97.5,names:["BB","BTN"],rt:[DEF_OOP,DEF_IP],sizes:clone(CASH),showSizes:false,thr:0.67,target:0.5,target2:0.1,flopMode:"fast",donk:{flop:false,turn:false,river:true},donkSz:{flop:"",turn:"",river:""},pfr:1,iters:500,
  cores:MT_OK?HC:1,mem:!MT_OK?600:(navigator.deviceMemory||4)>=8?1500:800,spotName:"BTN open, BB call",spotSub:"SRP, 2.5x open"};
 {const d=LIB[0].spots.find(x=>x.n=="BTN open, BB call");if(d){const ap=autoPot(d);ST.pot=ap.pot;ST.stack=ap.stack;ST.names=d.pl.slice();ST.rt=d.r.slice();ST.pfr=pfrOf(d)}}
 let RANGES=[];
 try{const s=JSON.parse(localStorage.getItem("pfs_setup5")||"null");if(s&&s.board&&s.rt&&s.sizes){const keep={mem:ST.mem};if(!(MT_OK&&s.cores>=1&&s.cores<=HC))keep.cores=ST.cores;Object.assign(ST,s,keep)}}catch(e){}
 function save(){try{localStorage.setItem("pfs_setup5",JSON.stringify(ST))}catch(e){}}
-if(ST.flopMode!="fast"&&ST.flopMode!="detailed")ST.flopMode="fast";if(!TARGETS.includes(ST.target))ST.target=0.5;if(!TARGETS2.includes(ST.target2))ST.target2=0.1;if(!ST.donk)ST.donk={flop:false,turn:false,river:true};if(!ST.donkSz)ST.donkSz={turn:"",river:""};
+if(!ST.capV2){ST.capV2=1;if(ST.sizes.cap==1)ST.sizes.cap=2}if(ST.flopMode!="fast"&&ST.flopMode!="detailed")ST.flopMode="fast";if(!TARGETS.includes(ST.target))ST.target=0.5;if(!TARGETS2.includes(ST.target2))ST.target2=0.1;if(!ST.donk)ST.donk={flop:false,turn:false,river:true};if(!ST.donkSz)ST.donkSz={flop:"",turn:"",river:""};if(ST.donkSz.flop===undefined)ST.donkSz.flop="";
 function initRanges(){RANGES=ST.rt.map(t=>{try{return mkRange(t)}catch(e){return mkRange("")}})}
 
 function drawSetup(){
@@ -263,8 +263,8 @@ function drawSetup(){
  $("cap").value=ST.sizes.cap;$("thr").value=ST.thr;
  $("fmode").innerHTML=[["fast","Fast"],["detailed","Detailed"]].map(([k,l])=>'<button class="chip'+(ST.flopMode==k?" on":"")+'" data-fmode="'+k+'">'+l+'<\/button>').join("");
  $("targets2").innerHTML=TARGETS2.map(t=>'<button class="chip'+(ST.target2==t?" on":"")+'" data-target2="'+t+'">'+t+'%<\/button>').join("");
- $("donks").innerHTML=(b.length<=3?'<label class="chk"><input type="checkbox" data-dk="flop"'+(ST.donk.flop?"":" checked")+'> Flop: only the preflop raiser ('+esc(ST.names[ST.pfr])+') can bet<\/label>':"")
-  +["turn","river"].slice(b.length>=5?1:0).map(s=>'<label class="chk"><input type="checkbox" data-dk="'+s+'"'+(ST.donk[s]?" checked":"")+'> '+SNAME[s]+' donk bets<\/label>'+(ST.donk[s]?'<div class="field" style="margin:0 0 8px 30px"><label for="dz_'+s+'">'+SNAME[s]+' donk sizes (empty: same as the bet sizes)<\/label><input type="text" id="dz_'+s+'" data-dz="'+s+'" value="'+esc(ST.donkSz[s])+'" autocapitalize="off" autocomplete="off"><\/div>':"")).join("");
+ $("donks").innerHTML=STREETS.slice(Math.max(0,Math.min(2,b.length-3))).map(s=>'<label class="chk"><input type="checkbox" data-dk="'+s+'"'+(ST.donk[s]?" checked":"")+'> '+SNAME[s]+' donk bets<\/label>'+(ST.donk[s]?'<div class="field" style="margin:0 0 8px 30px"><label for="dz_'+s+'">'+SNAME[s]+' donk sizes (empty: same as the bet sizes)<\/label><input type="text" id="dz_'+s+'" data-dz="'+s+'" value="'+esc(ST.donkSz[s])+'" autocapitalize="off" autocomplete="off"><\/div>':"")).join("")
+  +'<p class="note" style="margin:2px 0 0">A donk is the out-of-position player betting into the last aggressor'+(b.length<=3?" (on the flop, into the preflop raiser: "+esc(ST.names[ST.pfr])+")":"")+'. Everyone else bets as normal.<\/p>';
  $("targets").innerHTML=TARGETS.map(t=>'<button class="chip'+(ST.target==t?" on":"")+'" data-target="'+t+'">'+t+'%<\/button>').join("");
  $("iters").value=ST.iters;$("cores").value=ST.cores;$("cores").disabled=!MT_OK;$("cores").max=HC;$("mem").value=ST.mem;
  $("solveBtn").textContent="Solve";$("tuneRow").style.display=MT_OK&&HC>2?"":"none";}
@@ -274,8 +274,8 @@ function readSetup(){ST.pot=parseFloat($("pot").value);ST.stack=parseFloat($("st
 function checkSizes(v){for(const t of v.split(/[,\s%]+/)){if(!t)continue;const l=t.toLowerCase();if(l=="allin"||l=="a"||l=="all-in")continue;if(!(parseFloat(t)>0))throw new Error("Bet size not understood: "+t)}return v}
 function spotText(board,pot,stack,names,rtext,SZ,prevAgg){SZ=SZ||ST.sizes;const nm=names.map(n=>n.replace(/[^A-Za-z0-9]/g,"")||"P"),L=[];if(nm[0].toLowerCase()==nm[1].toLowerCase()){nm[0]+="1";nm[1]+="2"}
  L.push("board = "+board.join(" "),"pot = "+pot,"stack = "+stack,"range_"+nm[0]+" = "+rtext[0],"range_"+nm[1]+" = "+rtext[1]);
- for(const s of STREETS){let z=SZ[s];if(s=="flop"&&board.length==3&&!ST.donk.flop&&(prevAgg===0||prevAgg===1)){z=z.slice();z[1-prevAgg]=""}L.push(s+"_bet_"+nm[0].toLowerCase()+" = "+checkSizes(z[0]),s+"_bet_"+nm[1].toLowerCase()+" = "+checkSizes(z[1]),s+"_raise_"+nm[0].toLowerCase()+" = "+checkSizes(z[2]),s+"_raise_"+nm[1].toLowerCase()+" = "+checkSizes(z[3]))}
- for(const s of STREETS){if(!ST.donk[s])L.push(s+"_donk = ");else if(s!="flop"&&ST.donkSz[s]&&ST.donkSz[s].trim())L.push(s+"_donk = "+checkSizes(ST.donkSz[s]))}
+ for(const s of STREETS){const z=SZ[s];L.push(s+"_bet_"+nm[0].toLowerCase()+" = "+checkSizes(z[0]),s+"_bet_"+nm[1].toLowerCase()+" = "+checkSizes(z[1]),s+"_raise_"+nm[0].toLowerCase()+" = "+checkSizes(z[2]),s+"_raise_"+nm[1].toLowerCase()+" = "+checkSizes(z[3]))}
+ for(const s of STREETS){if(!ST.donk[s])L.push(s+"_donk = ");else if(ST.donkSz[s]&&ST.donkSz[s].trim())L.push(s+"_donk = "+checkSizes(ST.donkSz[s]))}
  L.push("prev_aggressor = "+(prevAgg===undefined?-1:prevAgg));
  L.push("allin_threshold = "+ST.thr,"raise_cap = "+SZ.cap,"compression = "+(board.length>3?0:1),"dither = 1");return L.join("\n")}
 
@@ -324,9 +324,9 @@ function solveClick(){try{readSetup();if(ST.board.length<3)throw new Error("Pick
 // ---------------------------------------------------------------- tune for this phone
 function benchOne(spots,threads){return new Promise(res=>{const w=new Worker(workerUrl());let done=false;const fin=v=>{if(!done){done=true;w.terminate();res(v)}};
  w.onmessage=e=>{if(e.data.cmd=="bench")fin(e.data);else if(e.data.cmd=="error")fin(null)};w.onerror=()=>fin(null);setTimeout(()=>fin(null),180000);
- w.postMessage({cmd:"solve",bench:3,spots,threads,mt:threads>1,wasmST:b64buf(WASM_ST),wasmMT:b64buf(WASM_MT),src:WORKER_SRC,memLimit:Math.min(ST.mem,700)*1048576,target:0,maxIters:4,checkEvery:99})})}
+ w.postMessage({cmd:"solve",bench:5,spots,threads,mt:threads>1,wasmST:b64buf(WASM_ST),wasmMT:b64buf(WASM_MT),src:WORKER_SRC,memLimit:ST.mem*1048576,target:0,maxIters:6,checkEvery:99})})}
 async function tune(){const out=$("tuneOut"),btn=$("tuneBtn");try{readSetup();if(ST.board.length<3)throw new Error("Pick a board first.");
-  const T=tiers(ST.sizes),spots=T.map(t=>spotText(ST.board.slice(0,3),ST.pot,ST.stack,ST.names,RANGES.map(r=>r.text),t.sz,ST.pfr));
+  let T=tiers(ST.sizes);if(ST.flopMode=="fast")T=[T[T.length-1]];const spots=T.map(t=>spotText(ST.board.slice(0,3),ST.pot,ST.stack,ST.names,RANGES.map(r=>r.text),t.sz,ST.pfr));
   const cand=[...new Set([HC,HC-3,4,2].filter(n=>n>=1&&n<=HC))];btn.disabled=true;const rows=[];let best=null;
   for(const n of cand){out.textContent="Timing "+n+(n>1?" cores":" core")+"..."+(rows.length?" ("+rows.join(", ")+")":"");const r=await benchOne(spots,n);
    if(r){rows.push(n+": "+r.rate.toFixed(2)+" s");if(!best||r.rate<best.rate*0.97)best={n,rate:r.rate}}else rows.push(n+": failed")}
@@ -573,7 +573,7 @@ const rg=$("rgrid");
 rg.addEventListener("pointerdown",e=>{painting={val:null,brush:+$("brush").value/100,seen:new Set()};paint(e.target);e.preventDefault()});
 rg.addEventListener("pointermove",e=>{if(painting)paint(document.elementFromPoint(e.clientX,e.clientY))});
 addEventListener("pointerup",()=>painting=null);addEventListener("pointercancel",()=>painting=null);
-document.addEventListener("change",e=>{if(e.target.closest("#setup")){const dk=e.target.dataset.dk;if(dk){readSetupSafe();ST.donk[dk]=dk=="flop"?!e.target.checked:e.target.checked;save();drawSetup();return}readSetupSafe();if(e.target.dataset.sz||e.target.id=="cap")drawSetup()}});
+document.addEventListener("change",e=>{if(e.target.closest("#setup")){const dk=e.target.dataset.dk;if(dk){readSetupSafe();ST.donk[dk]=e.target.checked;save();drawSetup();return}readSetupSafe();if(e.target.dataset.sz||e.target.id=="cap")drawSetup()}});
 initRanges();drawSetup();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem("pfs_r")){const go=()=>{sessionStorage.setItem("pfs_r","1");location.reload()};if(navigator.serviceWorker.controller)go();else navigator.serviceWorker.addEventListener("controllerchange",go)}}).catch(()=>{})}
 

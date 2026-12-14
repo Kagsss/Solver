@@ -1,14 +1,12 @@
-POSTFLOP SOLVER - phone app, v31
+POSTFLOP SOLVER - phone app, v32
 ===============================
 
-v31 puts every phone change into one build:
-- re-solve a turn or river with sizes you pick, and Back from a river to its turn (v30)
-- MTT ranges: Library opens Ranges with a Cash / MTT switch
-- river size 150 in place of 133; 3 raises per street and flop raises of 60 and all-in by default
-  (saved settings switch over once, the first time v31 opens)
-- dynamic sizing: two river boxes, "keep one size only" and "keep all-in as well"
+v32 is the v31 app with a faster engine. Nothing on screen changes.
+- flop solves finish in about 6% fewer iterations (dcfr_g is now 5 in place of 3)
+- each flop iteration is about 7% faster (measured on a PC, not on a phone)
+- EVs are the same; turn and river solves take about as long as before
 To update, upload index.html to your Solver repository (steps at the bottom).
-The top right should then read "v31".
+The top right should then read "v32".
 
 Install on Android (same way as your HUD):
 1. Put every file in this folder in a GitHub Pages repo

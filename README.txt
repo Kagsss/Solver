@@ -1,12 +1,15 @@
-POSTFLOP SOLVER - phone app, v33
+POSTFLOP SOLVER - phone app, v34
 ===============================
 
-v33 adds a custom flop bet size box next to the b30 / b50 / b75 presets
-(b33 / b50 / b75 / b100 in Omaha). Type a size like 42 or 62.5, meaning
-42% or 62.5% of pot, and it becomes the one flop bet size for both
-players, the same as tapping a preset. The engine is unchanged from v32.
+v34 replaces the flop bet preset buttons with one box: "Flop bet sizes
+(% of pot)". Type one size like 30, or several separated by commas like
+30, 75 to offer both bet sizes on the flop. Decimals and allin work too,
+and empty means no flop bets. The sizes apply to both players; to give
+the players different sizes, separate their lists with a slash, first to
+act first, like 30, 75 / 50. More sizes make a bigger, slower tree.
+The engine is unchanged from v32/v33.
 To update, upload index.html and sw.js to your Solver repository (steps
-at the bottom). The top right should then read "v33".
+at the bottom). The top right should then read "v34".
 
 Install on Android (same way as your HUD):
 1. Put every file in this folder in a GitHub Pages repo

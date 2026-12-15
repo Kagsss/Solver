@@ -33,13 +33,6 @@ textarea{min-height:70px;resize:vertical;font-size:12px}
 .chips{display:flex;gap:6px;flex-wrap:wrap}
 .chip{padding:7px 11px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);min-height:36px}
 .chip.on{background:var(--acc);border-color:var(--acc);color:#1b1b1b;font-weight:600}
-.flopCustom{display:inline-flex;align-items:center;gap:2px;min-height:36px;padding:0 9px;border-radius:5px;background:var(--panel2);border:1px solid var(--line);color:var(--dim)}
-.flopCustom.on{background:var(--acc);border-color:var(--acc);color:#1b1b1b;font-weight:600}
-.flopCustom:focus-within{outline:2px solid var(--acc);outline-offset:1px}
-.flopCustom input{width:58px;min-height:34px;padding:6px 2px;border:0;background:transparent;text-align:center;color:inherit}
-.flopCustom input:focus-visible{outline:none}
-.flopCustom input::placeholder{color:var(--dim);font-weight:400}
-.flopCustom.on input::placeholder{color:#5c4a00}
 /* cards */
 .card{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:44px;padding:0 5px;border-radius:4px;color:#fff;font-size:19px;font-weight:700;gap:1px}
 .card.sm{min-width:22px;height:26px;font-size:13px;padding:0 3px;border-radius:3px}
@@ -148,7 +141,7 @@ svg text{fill:var(--dim);font-size:11px}
   <div class="row" style="margin-bottom:8px"><div class="grow"><b id="rn0"></b> <span class="tag">first to act</span><div class="small dim" id="rc0"></div></div><button class="btn" data-range="0">Edit</button></div>
   <div class="row"><div class="grow"><b id="rn1"></b> <span class="tag">in position</span><div class="small dim" id="rc1"></div></div><button class="btn" data-range="1">Edit</button></div></div>
  <div class="panel"><h2>Bet sizes</h2>
-  <div id="flopRow"><div class="small dim" style="margin-bottom:6px">Flop bet, pick one (% of pot)</div><div class="chips" style="margin-bottom:10px"><span id="presets" style="display:contents"></span><label class="flopCustom" id="flopCustomWrap"><span>b</span><input type="text" id="flopCustom" inputmode="decimal" maxlength="10" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="custom" aria-label="Custom flop bet size, percent of pot"><span>%</span></label></div></div>
+  <div id="flopRow" style="margin-bottom:10px"><div class="field"><label for="flopSizes">Flop bet sizes (% of pot)</label><input type="text" id="flopSizes" inputmode="decimal" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="30, 50, 75"></div><div class="small dim" id="flopHint" style="margin-top:4px"></div></div>
   <div class="small" id="szSum" style="line-height:1.7"></div>
   <div id="donks" style="margin-top:10px"></div>
   <div class="row" style="margin-top:8px"><button class="btn grow" id="szEdit">Edit sizes</button><button class="btn" id="szReset">Reset to cash sizes</button></div>
@@ -273,7 +266,6 @@ const mkRange=t=>{const r=parseRange(t);if(!r.raw)r.text=rangeText(r.w);return r
 // ---------------------------------------------------------------- setup state
 const CASH={flop:["30","30","60, allin","60, allin"],turn:["33, 50, 75, 150","33, 50, 75, 150","60, allin","60, allin"],river:["33, 50, 75, 150, allin","50, 75, 150, allin","60, allin","60, allin"],cap:3};
 const TARGETS=[2.5,1,0.5,0.25],TARGETS2=[0.25,0.1,0.05],clone=o=>JSON.parse(JSON.stringify(o));
-let FLOPS=["30","50","75"];
 // Omaha defaults: pot-limit sizes, and a placeholder range until real preflop ranges are loaded
 const PLOSZ={flop:["50","50","100","100"],turn:["50, 100","50, 100","100","100"],river:["50, 100","50, 100","100","100"],cap:1},PLODEF="AA**,KK**,QQ**,JJ**,AK**$ds,KQJ*,QJT*,JT9*,T98*,987*";
 const PLOHELP="Omaha range. AhKhQsJs is one exact hand. AA** is every hand with two aces, KQJT every suit combination (* is any card). Add $ds, $ss or $r for double-suited, single-suited or rainbow, and :0.5 for a weight. Separate entries with commas or new lines.";
@@ -301,22 +293,24 @@ let RANGES=[];
 try{const s=JSON.parse(localStorage.getItem("pfs_setup5")||"null");if(s&&s.board&&s.rt&&s.sizes){const keep={mem:ST.mem};if(!(MT_OK&&s.cores>=1&&s.cores<=HC))keep.cores=ST.cores;Object.assign(ST,s,keep)}}catch(e){}
 function save(){try{localStorage.setItem("pfs_setup5",JSON.stringify(ST))}catch(e){}}
 if(!ST.dyn)ST.dyn={on:false,keep:2,riv1:false,rivAI:true,turn:"33, 50, 75, 100, 150, 200",river:"25, 50, 75, 100, 150, allin"};if(!ST.capV2){ST.capV2=1;if(ST.sizes.cap==1)ST.sizes.cap=2}if(!ST.capV3){ST.capV3=1;const fix=(g)=>{if(!g||!g.sizes)return;if(g.sizes.cap==2)g.sizes.cap=3;[2,3].forEach(i=>{if(String(g.sizes.flop[i]).trim()=="60")g.sizes.flop[i]="60, allin"});["turn","river"].forEach(st=>[0,1].forEach(i=>{g.sizes[st][i]=String(g.sizes[st][i]).replace(/\b133\b/g,"150").split(",").map(x=>x.trim()).filter((x,k,a)=>x&&a.indexOf(x)==k).join(", ")}))};if(!GK[ST.game]||ST.game=="nlh")fix(ST);if(ST.saved&&ST.saved.nlh)fix(ST.saved.nlh)}if(ST.dyn.riv1===undefined)ST.dyn.riv1=false;if(ST.dyn.rivAI===undefined)ST.dyn.rivAI=true;if(!["fast","balanced","detailed"].includes(ST.flopMode))ST.flopMode="fast";if(!TARGETS.includes(ST.target))ST.target=0.5;if(!TARGETS2.includes(ST.target2))ST.target2=0.1;if(!ST.donk)ST.donk={flop:false,turn:false,river:true};if(!ST.donkSz)ST.donkSz={flop:"",turn:"",river:""};if(ST.donkSz.flop===undefined)ST.donkSz.flop="";
-if(!NAT||!GK[ST.game])ST.game="nlh";const isPLO=()=>GK[ST.game]>2;if(isPLO())FLOPS=["33","50","75","100"];
+if(!NAT||!GK[ST.game])ST.game="nlh";const isPLO=()=>GK[ST.game]>2;
 function gameDefault(g){const lab=GAMES.find(x=>x[0]==g)[1],r=PLODEF.split(",").map(t=>t.replace(/^[^$:]+/,m=>m+"*".repeat(GK[g]-4))).join(",");
  return{rt:[r,r],sizes:clone(PLOSZ),names:["BB","BTN"],spotName:"Custom "+lab+" spot",spotSub:"Type or paste the two ranges",pot:7.5,stack:96.5,pfr:1,donk:{flop:false,turn:false,river:true},donkSz:{flop:"",turn:"",river:""}}}
 // Each game keeps its own ranges, sizes, pot and stack.
 function setGame(g){if(g==ST.game||!GK[g])return;readSetupSafe();const keep=["rt","sizes","names","spotName","spotSub","pot","stack","pfr","donk","donkSz"];ST.saved=ST.saved||{};ST.saved[ST.game]=clone(Object.fromEntries(keep.map(k=>[k,ST[k]])));
- ST.game=g;Object.assign(ST,clone(ST.saved[g]||gameDefault(g)));FLOPS=isPLO()?["33","50","75","100"]:["30","50","75"];initRanges();save();drawSetup()}
+ ST.game=g;Object.assign(ST,clone(ST.saved[g]||gameDefault(g)));initRanges();save();drawSetup()}
 function ploRangeKeep(){if(isPLO()&&$("shRange").classList.contains("on"))RANGES[rEd]={plo:true,text:$("rText").value.trim()}}
 function initRanges(){RANGES=ST.rt.map(t=>{if(isPLO())return{plo:true,text:t};try{return mkRange(t)}catch(e){return mkRange("")}})}
-// The custom flop box is another way to pick the one flop bet size: typing 42 sets both players to b42, like tapping a preset.
-let flopCustomDirty=false;
-function flopPick(){const a=String(ST.sizes.flop[0]).trim(),b=String(ST.sizes.flop[1]).trim();return a&&a===b&&/^\d+(\.\d+)?$/.test(a)?String(+a):""}
-function parseFlopCustom(v){let t=String(v).trim().toLowerCase();if(t.startsWith("b"))t=t.slice(1).trim();if(t.endsWith("%"))t=t.slice(0,-1).trim();if(!/^(\d+(\.\d*)?|\.\d+)$/.test(t)||!(+t>0))return "";const p=t.split("."),i=p[0].replace(/^0+(?=\d)/,"")||"0",f=(p[1]||"").replace(/0+$/,"");return f?i+"."+f:i}
-function applyFlopCustom(){if(!flopCustomDirty)return;const v=parseFlopCustom($("flopCustom").value);if(!v)throw new Error("Enter a flop bet size like 42 or 62.5 (% of pot), or pick b"+FLOPS.join(", b")+".");ST.sizes.flop[0]=ST.sizes.flop[1]=v;flopCustomDirty=false}
+// One box holds the flop bet sizes for both players: "30" is one size, "30, 75" offers both, empty is no flop bets.
+// A slash gives the players different lists, first-to-act first: "30, 75 / 50".
+let flopSizesDirty=false;
+function normSizeList(v){const out=[];for(let t of String(v).split(/[,;\s]+/)){if(!t)continue;t=t.toLowerCase();if(t[0]=="b"&&t.length>1&&/[0-9.]/.test(t[1]))t=t.slice(1);if(t.endsWith("%"))t=t.slice(0,-1);if(t=="allin"||t=="all-in"||t=="a"){if(!out.includes("allin"))out.push("allin");continue}if(!/^(\d+(\.\d*)?|\.\d+)$/.test(t)||!(+t>0))return null;const p=t.split("."),i=p[0].replace(/^0+(?=\d)/,"")||"0",f=(p[1]||"").replace(/0+$/,""),n=f?i+"."+f:i;if(!out.includes(n))out.push(n)}return out.sort((a,b)=>a=="allin"?1:b=="allin"?-1:+a-+b).join(", ")}
+function parseFlopSizes(v){const parts=String(v).split("/");if(parts.length>2)return null;const a=normSizeList(parts[0]);if(a===null)return null;if(parts.length==1)return[a,a];const b=normSizeList(parts[1]);return b===null?null:[a,b]}
+function flopSizesText(){const a=normSizeList(ST.sizes.flop[0]),b=normSizeList(ST.sizes.flop[1]);if(a===null||b===null)return ST.sizes.flop[0]==ST.sizes.flop[1]?ST.sizes.flop[0]:ST.sizes.flop[0]+" / "+ST.sizes.flop[1];return a===b?a:a+" / "+b}
+function applyFlopSizes(){if(!flopSizesDirty)return;const v=parseFlopSizes($("flopSizes").value);if(!v)throw new Error("Flop bet sizes not understood. Use sizes like 30 or 30, 75 (% of pot), or leave empty for no flop bets.");ST.sizes.flop[0]=v[0];ST.sizes.flop[1]=v[1];flopSizesDirty=false}
 
 function drawSetup(){
- $("coreNote").textContent="v33 · "+(MT_OK?HC+" cores":"1 core");
+ $("coreNote").textContent="v34 · "+(MT_OK?HC+" cores":"1 core");
  $("spotName").textContent=ST.spotName;$("spotSub").textContent=ST.spotSub;$("libBtn").style.display=isPLO()?"none":"";
  $("gamePanel").style.display=NAT?"":"none";$("games").innerHTML=GAMES.map(([k,l])=>'<button class="chip'+(ST.game==k?" on":"")+'" data-game="'+k+'">'+l+'<\/button>').join("");
  $("gameNote").textContent=isPLO()?"Pot-limit: no bet or raise is bigger than the pot, and a hand uses exactly two of its hole cards. Every street stops at the flop accuracy target below.":"";
@@ -324,8 +318,7 @@ function drawSetup(){
  $("pot").value=ST.pot;$("stack").value=ST.stack;
  for(const p of [0,1]){$("rn"+p).textContent=ST.names[p];const n=rangeCombos(RANGES[p]);$("rc"+p).textContent=RANGES[p].plo?n+(n==1?" range entry":" range entries"):n.toFixed(1)+" combos"+(RANGES[p].raw?", exact combos from a previous solve":"")}
  const Z=ST.sizes,flopOn=b.length<=3;$("flopRow").style.display=flopOn?"":"none";
- const pick=flopPick(),custom=pick&&!FLOPS.includes(pick)?pick:"";$("presets").innerHTML=FLOPS.map(k=>'<button class="chip'+(pick===k?" on":"")+'" data-flop="'+k+'">b'+k+'<\/button>').join("");
- const fc=$("flopCustom");if(fc){fc.value=custom;$("flopCustomWrap").classList.toggle("on",!!custom);flopCustomDirty=false}
+ const fs=$("flopSizes");if(fs){fs.value=flopSizesText();flopSizesDirty=false;const fa=normSizeList(Z.flop[0]),fb=normSizeList(Z.flop[1]);$("flopHint").textContent=fa!==null&&fb!==null&&fa!==fb?ST.names[0]+" / "+ST.names[1]+": edit either side, or type one list to set both.":"Separate sizes with commas, e.g. 30, 75. More sizes make a bigger, slower tree. Empty means no flop bets."}
  const same=(x,y)=>x.replace(/\s/g,"")==y.replace(/\s/g,""),ln=(st,k)=>same(Z[st][0],Z[st][1])?"<div><span class='dim'>"+SNAME[st]+", both:<\/span> "+szShow(Z[st][0])+"<\/div>":[0,1].map(q=>"<div><span class='dim'>"+SNAME[st]+" "+esc(ST.names[q])+":<\/span> "+szShow(Z[st][q])+"<\/div>").join("");
  $("szSum").innerHTML=(b.length<=4?ln("turn"):"")+ln("river")+"<div><span class='dim'>Raises:<\/span> "+(Z.cap>0?STREETS.slice(Math.max(0,Math.min(2,b.length-3))).map(st=>st+" "+([...new Set([Z[st][2],Z[st][3]].flatMap(szList))].map(x=>/^a/i.test(x)?"all-in":x+"%").join(", ")||"none")).join("; ")+" ("+Z.cap+" per street)":"none")+"<\/div>";
  $("custom").style.display=ST.showSizes?"":"none";$("szEdit").textContent=ST.showSizes?"Hide sizes":"Edit sizes";
@@ -347,7 +340,7 @@ function drawSetup(){
  $("solveBtn").textContent="Solve";$("tuneRow").style.display=MT_OK&&HC>2?"":"none";}
 function readSetup(){ST.pot=parseFloat($("pot").value);ST.stack=parseFloat($("stack").value);ST.sizes.cap=Math.max(0,parseInt($("cap").value)||0);ST.thr=parseFloat($("thr").value)||0.67;
  ST.iters=Math.max(10,parseInt($("iters").value)||500);ST.cores=MT_OK?Math.max(1,Math.min(HC,parseInt($("cores").value)||1)):1;ST.mem=Math.max(50,parseInt($("mem").value)||500);
- for(const i of document.querySelectorAll("[data-sz]"))ST.sizes[i.dataset.sz][+i.dataset.k]=i.value;for(const i of document.querySelectorAll("[data-dz]"))ST.donkSz[i.dataset.dz]=i.value;for(const i of document.querySelectorAll("[data-dc]"))ST.dyn[i.dataset.dc]=i.value;applyFlopCustom();ST.rt=RANGES.map(r=>r.text);save()}
+ if(ST.showSizes)for(const i of document.querySelectorAll("[data-sz]"))ST.sizes[i.dataset.sz][+i.dataset.k]=i.value;for(const i of document.querySelectorAll("[data-dz]"))ST.donkSz[i.dataset.dz]=i.value;for(const i of document.querySelectorAll("[data-dc]"))ST.dyn[i.dataset.dc]=i.value;applyFlopSizes();ST.rt=RANGES.map(r=>r.text);save()}
 function checkSizes(v){for(const t of v.split(/[,\s%]+/)){if(!t)continue;const l=t.toLowerCase();if(l=="allin"||l=="a"||l=="all-in")continue;if(!/^\d+(\.\d+)?$/.test(t)||!(parseFloat(t)>0))throw new Error("Bet size not understood: "+t+". Use numbers like 33 or 62.5, or allin.")}return v}
 function spotText(board,pot,stack,names,rtext,SZ,prevAgg){SZ=SZ||ST.sizes;const nm=names.map(n=>n.replace(/[^A-Za-z0-9]/g,"")||"P"),L=[];if(nm[0].toLowerCase()==nm[1].toLowerCase()){nm[0]+="1";nm[1]+="2"}
  if(isPLO())L.push("game = "+ST.game);
@@ -774,9 +767,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fil
  else if(t.id=="rClear"){const r=RANGES[rEd];r.w.fill(0);r.cw.forEach(a=>a.fill(0));r.raw=false;r.text="";drawRange()}
  else if(t.id=="rAll"){const r=RANGES[rEd];r.w.fill(1);r.cw.forEach(a=>a.fill(1));r.raw=false;r.text=rangeText(r.w);drawRange()}
  else if(t.id=="rApply"){try{RANGES[rEd]=mkRange($("rText").value);drawRange()}catch(err){$("rCount").textContent=err.message}}
- else if(d.flop){readSetupSafe();ST.sizes.flop[0]=ST.sizes.flop[1]=d.flop;save();drawSetup()}
  else if(t.id=="szEdit"){readSetupSafe();ST.showSizes=!ST.showSizes;save();drawSetup()}
- else if(t.id=="szReset"){readSetupSafe();const f=flopPick();ST.sizes=clone(isPLO()?PLOSZ:CASH);if(f)ST.sizes.flop[0]=ST.sizes.flop[1]=f;save();drawSetup()}
+ else if(t.id=="szReset"){readSetupSafe();const f0=ST.sizes.flop[0],f1=ST.sizes.flop[1];ST.sizes=clone(isPLO()?PLOSZ:CASH);ST.sizes.flop[0]=f0;ST.sizes.flop[1]=f1;save();drawSetup()}
  else if(d.target){readSetupSafe();ST.target=+d.target;save();drawSetup()}
  else if(d.dkeep){readSetupSafe();ST.dyn.keep=+d.dkeep;save();drawSetup()}
  else if(d.fmode){readSetupSafe();ST.flopMode=d.fmode;save();drawSetup()}
@@ -800,8 +792,8 @@ document.addEventListener("click",e=>{const t=e.target.closest("button,[data-fil
  else if(d.clear){filt=null;draw()}
  else if(d.filt){const [k,v]=d.filt.split("|");filt=filt&&filt.k==k&&filt.v==v?null:{k,v};sel=null;draw()}});
 function readSetupSafe(){try{readSetup()}catch(e){}}
-$("flopCustom").addEventListener("input",()=>{flopCustomDirty=true});
-$("flopCustom").addEventListener("keydown",e=>{if(e.key=="Enter"){e.preventDefault();e.target.blur()}});
+$("flopSizes").addEventListener("input",()=>{flopSizesDirty=true});
+$("flopSizes").addEventListener("keydown",e=>{if(e.key=="Enter"){e.preventDefault();e.target.blur()}});
 $("pfilt").addEventListener("input",e=>{pq=e.target.value;clearTimeout(pT);pT=setTimeout(()=>{if(S&&D&&$("res").classList.contains("on"))draw()},180)});
 $("shade").addEventListener("click",()=>{ploRangeKeep();sheet(null);readSetupSafe();drawSetup()});
 $("brush").addEventListener("input",e=>$("brushV").textContent=e.target.value+"%");
@@ -809,7 +801,7 @@ const rg=$("rgrid");
 rg.addEventListener("pointerdown",e=>{painting={val:null,brush:+$("brush").value/100,seen:new Set()};paint(e.target);e.preventDefault()});
 rg.addEventListener("pointermove",e=>{if(painting)paint(document.elementFromPoint(e.clientX,e.clientY))});
 addEventListener("pointerup",()=>painting=null);addEventListener("pointercancel",()=>painting=null);
-document.addEventListener("change",e=>{if(e.target.closest("#setup")){if(e.target.id=="flopCustom"){try{readSetup();drawSetup()}catch(err){flash(err.message)}return}if(e.target.dataset.dyn){readSetupSafe();ST.dyn.on=e.target.checked;save();drawSetup();return}if(e.target.dataset.dopt){readSetupSafe();ST.dyn[e.target.dataset.dopt]=e.target.checked;save();drawSetup();return}if(e.target.dataset.fb){readSetupSafe();ST.forceBet=e.target.checked;save();drawSetup();return}const dk=e.target.dataset.dk;if(dk){readSetupSafe();ST.donk[dk]=e.target.checked;save();drawSetup();return}readSetupSafe();if(e.target.dataset.sz||e.target.id=="cap")drawSetup()}});
+document.addEventListener("change",e=>{if(e.target.closest("#setup")){if(e.target.id=="flopSizes"){try{readSetup();drawSetup()}catch(err){flash(err.message)}return}if(e.target.dataset.dyn){readSetupSafe();ST.dyn.on=e.target.checked;save();drawSetup();return}if(e.target.dataset.dopt){readSetupSafe();ST.dyn[e.target.dataset.dopt]=e.target.checked;save();drawSetup();return}if(e.target.dataset.fb){readSetupSafe();ST.forceBet=e.target.checked;save();drawSetup();return}const dk=e.target.dataset.dk;if(dk){readSetupSafe();ST.donk[dk]=e.target.checked;save();drawSetup();return}readSetupSafe();if(e.target.dataset.sz||e.target.id=="cap")drawSetup()}});
 initRanges();drawSetup();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem("pfs_r")){const go=()=>{sessionStorage.setItem("pfs_r","1");location.reload()};if(navigator.serviceWorker.controller)go();else navigator.serviceWorker.addEventListener("controllerchange",go)}}).catch(()=>{})}
 

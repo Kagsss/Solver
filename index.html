@@ -133,7 +133,7 @@ svg text{fill:var(--dim);font-size:11px}
  <div class="panel" id="gamePanel" style="display:none"><h2>Game</h2><div class="chips" id="games"></div><div class="small dim" id="gameNote" style="margin-top:6px"></div></div>
  <div class="panel"><h2>Spot</h2>
   <div class="row"><div class="grow"><b id="spotName">Custom spot</b><div class="small dim" id="spotSub">Pick a preflop line or enter your own ranges</div></div><button class="btn" id="libBtn">Library</button></div></div>
- <div class="panel" id="savedPanel" style="display:none"><h2>Flop lists</h2><div class="row"><div class="grow small dim">Solve this spot on a whole list of flops and save every one, or browse the runs you have saved.</div></div><div class="row" style="margin-top:8px"><button class="btn grow" id="runListBtn">Run a flop list</button><button class="btn grow" id="savedBtn">Saved solves</button></div></div>
+ <div class="panel" id="savedPanel"><h2>Saved solves</h2><div class="row"><div class="grow small dim">Open a saved solve (.pfs file) that was solved on a computer. The flop and turns open from the file; a river you pick is solved here on the phone.</div></div><div class="row" style="margin-top:8px"><button class="btn grow" id="savedBtn">Open a saved solve</button></div></div>
  <div class="panel"><h2>Board</h2>
   <div class="row"><button class="boardrow grow" id="boardBtn" aria-label="Edit board"></button><button class="btn" id="boardClr">Clear</button></div>
   <div class="row" style="margin-top:10px"><div class="field grow"><label for="pot">Pot (filled in from the spot)</label><input id="pot" type="number" inputmode="decimal" step="any"></div><div class="field grow"><label for="stack">Stack behind</label><input id="stack" type="number" inputmode="decimal" step="any"></div></div></div>
@@ -192,6 +192,7 @@ svg text{fill:var(--dim);font-size:11px}
 <div class="screen" id="sv">
  <div class="top"><button class="btn" id="svBack">Setup</button><h1 class="grow" style="margin:0">Saved solves</h1><button class="btn" id="svReload">Refresh</button></div>
  <div class="chips" id="svRuns" style="margin-bottom:10px"></div>
+ <div class="panel"><div class="small" style="margin-bottom:8px">Pick a saved solve file (.pfs) stored on this phone. It opens straight away.</div><input type="file" id="pfsFile" accept=".pfs" style="width:100%"><div class="small" id="pfsErr" style="margin-top:8px;color:#ff9a8f"></div></div>
  <div id="svBody"></div>
 </div>
 
@@ -310,7 +311,7 @@ function flopSizesText(){const a=normSizeList(ST.sizes.flop[0]),b=normSizeList(S
 function applyFlopSizes(){if(!flopSizesDirty)return;const v=parseFlopSizes($("flopSizes").value);if(!v)throw new Error("Flop bet sizes not understood. Use sizes like 30 or 30, 75 (% of pot), or leave empty for no flop bets.");ST.sizes.flop[0]=v[0];ST.sizes.flop[1]=v[1];flopSizesDirty=false}
 
 function drawSetup(){
- $("coreNote").textContent="v34 · "+(MT_OK?HC+" cores":"1 core");
+ $("coreNote").textContent="v35 · "+(MT_OK?HC+" cores":"1 core");
  $("spotName").textContent=ST.spotName;$("spotSub").textContent=ST.spotSub;$("libBtn").style.display=isPLO()?"none":"";
  $("gamePanel").style.display=NAT?"":"none";$("games").innerHTML=GAMES.map(([k,l])=>'<button class="chip'+(ST.game==k?" on":"")+'" data-game="'+k+'">'+l+'<\/button>').join("");
  $("gameNote").textContent=isPLO()?"Pot-limit: no bet or raise is bigger than the pot, and a hand uses exactly two of its hole cards. Every street stops at the flop accuracy target below.":"";
@@ -802,6 +803,59 @@ rg.addEventListener("pointerdown",e=>{painting={val:null,brush:+$("brush").value
 rg.addEventListener("pointermove",e=>{if(painting)paint(document.elementFromPoint(e.clientX,e.clientY))});
 addEventListener("pointerup",()=>painting=null);addEventListener("pointercancel",()=>painting=null);
 document.addEventListener("change",e=>{if(e.target.closest("#setup")){if(e.target.id=="flopSizes"){try{readSetup();drawSetup()}catch(err){flash(err.message)}return}if(e.target.dataset.dyn){readSetupSafe();ST.dyn.on=e.target.checked;save();drawSetup();return}if(e.target.dataset.dopt){readSetupSafe();ST.dyn[e.target.dataset.dopt]=e.target.checked;save();drawSetup();return}if(e.target.dataset.fb){readSetupSafe();ST.forceBet=e.target.checked;save();drawSetup();return}const dk=e.target.dataset.dk;if(dk){readSetupSafe();ST.donk[dk]=e.target.checked;save();drawSetup();return}readSetupSafe();if(e.target.dataset.sz||e.target.id=="cap")drawSetup()}});
+
+// ---------------------------------------------------------------- phone: open a saved solve (.pfs file) picked on this phone
+// svParse, svSizes, SavedWorker, withSaved and autoRiver are the desktop saved.js
+// code, unchanged. What changed for the phone: a saved flop is opened from a file
+// the user picks (read as an ArrayBuffer) instead of the desktop app's
+// /savedfile fetch, and there is no flop-list browsing. A run is a folder of
+// saved flops made by "Run a flop list". Each file holds the flop and every
+// turn; rivers are solved when picked.
+// half-precision number to a normal one
+const H2F=(()=>{const t=new Float32Array(65536);for(let i=0;i<65536;i++){const s=i&0x8000?-1:1,e=(i>>10)&31,m=i&1023;t[i]=e==0?s*m*Math.pow(2,-24):e==31?(m?NaN:s*Infinity):s*(1+m/1024)*Math.pow(2,e-15)}return t})();
+function svParse(buf){const dv=new DataView(buf),u8=new Uint8Array(buf),td=new TextDecoder();if(td.decode(u8.subarray(0,4))!="PFS1")throw new Error("This file is not a saved flop.");
+ let off=4;const str=()=>{const n=dv.getUint32(off,true);off+=4;const s=td.decode(u8.subarray(off,off+n));off+=n;return s};
+ const meta=JSON.parse(str()),info=JSON.parse(str()),spot=str(),cnt=dv.getUint32(off,true);off+=4;const data={};
+ for(let i=0;i<cnt;i++){const kind=String.fromCharCode(u8[off]),p=u8[off+1],node=dv.getUint32(off+2,true),slot=dv.getUint32(off+6,true),rows=dv.getUint32(off+10,true),nh=dv.getUint32(off+14,true);off+=18;
+  const out=new Float32Array(rows*nh),sparse=kind=="R"||kind=="A";let idx=null;      // sparse records list which hands are kept; the rest stay 0
+  if(sparse){idx=[];for(let h=0;h<nh;h++)if(u8[off+(h>>3)]>>(h&7)&1)idx.push(h);off+=(nh+7)>>3}
+  const m=sparse?idx.length:nh,at=sparse?j=>idx[j]:j=>j;
+  for(let r=0;r<rows;r++){const enc=u8[off++];
+   if(enc==0){for(let j=0;j<m;j++)out[r*nh+at(j)]=dv.getFloat32(off+4*j,true);off+=4*m}
+   else if(enc==2){for(let j=0;j<m;j++)out[r*nh+at(j)]=u8[off+j]/255;off+=m}
+   else{for(let j=0;j<m;j++)out[r*nh+at(j)]=H2F[u8[off+2*j]|u8[off+2*j+1]<<8];off+=2*m}}
+  data[kind=="r"||kind=="R"?"r:"+node+":"+slot:"a:"+p+":"+node+":"+slot]=out}
+ return{meta,info,spot,data}}
+// the bet sizes a saved flop was solved with, so a river picked from it is solved the same way
+function svSizes(spot,names){const kv={};for(const l of spot.split("\n")){const c=l.indexOf("#"),s=c>=0?l.slice(0,c):l,e=s.indexOf("=");if(e>0)kv[s.slice(0,e).trim().toLowerCase()]=s.slice(e+1).trim()}
+ const nm=names.map(n=>n.toLowerCase()),sizes={cap:+(kv.raise_cap||2)},donk={},donkSz={};
+ for(const st of STREETS){sizes[st]=[0,1].map(p=>kv[st+"_bet_"+nm[p]]??kv[st+"_bet"]??"").concat([0,1].map(p=>kv[st+"_raise_"+nm[p]]??kv[st+"_raise"]??""));
+  const d=kv[st+"_donk"];donk[st]=d===undefined||d!=="";donkSz[st]=d||""}
+ return{sizes,donk,donkSz,thr:+(kv.allin_threshold||0.67),prevAgg:kv.prev_aggressor===undefined?-1:+kv.prev_aggressor}}
+class SavedWorker{constructor(data){this.data=data;this.onmessage=null}
+ postMessage(m){if(m.cmd=="get"){const out={};for(const k of m.keys)out[k]=this.data[k]||null;setTimeout(()=>{if(this.onmessage)this.onmessage({data:{cmd:"data",id:m.id,out}})},0)}}
+ terminate(){}}
+// svFlop() from saved.js, with the picked file's bytes in place of the fetch
+function svOpenSaved(buf,name){try{
+  const f=svParse(buf),I=f.info,sz=svSizes(f.spot,I.names);
+  Object.assign(I,{ev:f.meta.ev,score:f.meta.score,iters:f.meta.iters,secs:f.meta.secs,stopped:false,prevAgg:sz.prevAgg,threads:1,tier:0});I.exportDepth=Math.min(I.exportDepth,f.meta.turns?1:0);
+  const w=new SavedWorker(f.data),ses={w,D:I,cache:{},path:[],pend:{},rid:0,sub:false,thin:"",dyn:"",saved:Object.assign(sz,{run:"file",flop:name})};
+  w.onmessage=ev=>{const d=ev.data;if(d.cmd=="data"&&ses.pend[d.id]){ses.pend[d.id](d.out);delete ses.pend[d.id]}};
+  SS.forEach(s=>s.w.terminate());SS=[ses];openSession();$("backBtn").textContent="Saved"}
+ catch(e){$("pfsErr").textContent=e.message||String(e)}}
+// run a later-street solve with the saved flop's own sizes, then put the setup screen's sizes back
+function withSaved(sv,fn){const keep={sizes:ST.sizes,donk:ST.donk,donkSz:ST.donkSz,thr:ST.thr,dyn:ST.dyn.on};
+ try{ST.sizes=sv.sizes;ST.donk=sv.donk;ST.donkSz=sv.donkSz;ST.thr=sv.thr;ST.dyn.on=false;return fn()}finally{ST.sizes=keep.sizes;ST.donk=keep.donk;ST.donkSz=keep.donkSz;ST.thr=keep.thr;ST.dyn.on=keep.dyn}}
+// a river picked inside a saved flop: solve it straight away
+function autoRiver(){if(!S||!S.saved||SS.length!=1)return;const {cur,dealt}=state(),n=D.nodes[cur];if(dealt.length!=2||n.t!=0||n.d!=2||!(D.stack-Math.max(...n.cm)>1e-9))return;S.auto=1;subSolve()}
+function svOpen(){show("sv");$("pfsErr").textContent="";$("svBody").innerHTML='<p class="note">Pick a .pfs file above. The file holds the solved flop and every turn; a river you pick is solved on this phone when you pick it.</p>'}
+document.addEventListener("click",e=>{const t=e.target.closest("button");if(!t)return;
+ if(t.id=="savedBtn")svOpen();
+ else if(t.id=="svBack"){show("setup");drawSetup()}
+ else if(t.id=="svReload")$("pfsFile").click()});
+document.addEventListener("change",e=>{if(e.target.id!="pfsFile")return;const file=e.target.files&&e.target.files[0];e.target.value="";if(!file)return;$("pfsErr").textContent="";
+ file.arrayBuffer().then(buf=>svOpenSaved(buf,file.name.replace(/\.pfs$/i,""))).catch(err=>{$("pfsErr").textContent=err.message||String(err)})});
+
 initRanges();drawSetup();
 if("serviceWorker" in navigator&&/^https?:$/.test(location.protocol)){navigator.serviceWorker.register("sw.js").then(()=>{if(!self.crossOriginIsolated&&!sessionStorage.getItem("pfs_r")){const go=()=>{sessionStorage.setItem("pfs_r","1");location.reload()};if(navigator.serviceWorker.controller)go();else navigator.serviceWorker.addEventListener("controllerchange",go)}}).catch(()=>{})}
 

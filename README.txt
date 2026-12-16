@@ -1,4 +1,4 @@
-POSTFLOP SOLVER - phone app, v34
+POSTFLOP SOLVER - phone app, v35 candidate
 ===============================
 
 v34 replaces the flop bet preset buttons with one box: "Flop bet sizes
@@ -8,8 +8,16 @@ and empty means no flop bets. The sizes apply to both players; to give
 the players different sizes, separate their lists with a slash, first to
 act first, like 30, 75 / 50. More sizes make a bigger, slower tree.
 The engine is unchanged from v32/v33.
+
+v35 candidate adds one thing: opening a saved solve on the phone.
+The setup screen has a "Saved solves" panel with an "Open a saved
+solve" button. Tap it, pick a .pfs file stored on the phone, and the
+solved flop opens in the normal result screen, turns included. A
+river you pick is solved on the phone when you pick it. Saved solve
+files are made by the desktop solver. This is a candidate build for
+testing; it has not been pushed or shipped.
 To update, upload index.html and sw.js to your Solver repository (steps
-at the bottom). The top right should then read "v34".
+at the bottom). The top right should then read "v35".
 
 Install on Android (same way as your HUD):
 1. Put every file in this folder in a GitHub Pages repo

@@ -133,7 +133,6 @@ svg text{fill:var(--dim);font-size:11px}
  <div class="panel" id="gamePanel" style="display:none"><h2>Game</h2><div class="chips" id="games"></div><div class="small dim" id="gameNote" style="margin-top:6px"></div></div>
  <div class="panel"><h2>Spot</h2>
   <div class="row"><div class="grow"><b id="spotName">Custom spot</b><div class="small dim" id="spotSub">Pick a preflop line or enter your own ranges</div></div><button class="btn" id="libBtn">Library</button></div></div>
- <div class="panel" id="savedPanel"><h2>Saved solves</h2><div class="row"><div class="grow small dim">Open a saved solve (.pfs file) that was solved on a computer. The flop and turns open from the file; a river you pick is solved here on the phone.</div></div><div class="row" style="margin-top:8px"><button class="btn grow" id="savedBtn">Open a saved solve</button></div></div>
  <div class="panel"><h2>Board</h2>
   <div class="row"><button class="boardrow grow" id="boardBtn" aria-label="Edit board"></button><button class="btn" id="boardClr">Clear</button></div>
   <div class="row" style="margin-top:10px"><div class="field grow"><label for="pot">Pot (filled in from the spot)</label><input id="pot" type="number" inputmode="decimal" step="any"></div><div class="field grow"><label for="stack">Stack behind</label><input id="stack" type="number" inputmode="decimal" step="any"></div></div></div>
@@ -158,6 +157,7 @@ svg text{fill:var(--dim);font-size:11px}
   <div class="chips" id="targets2"></div>
   <div class="row" style="margin-top:10px"><div class="field grow"><label for="iters">Max iterations (500 = automatic: 3000 on turn and river)</label><input id="iters" type="number" inputmode="numeric"></div><div class="field grow"><label for="cores">Cores</label><input id="cores" type="number" inputmode="numeric" min="1"></div><div class="field grow"><label for="mem">Memory limit, MB</label><input id="mem" type="number" inputmode="numeric"></div></div>
   <div id="tuneRow" style="margin-top:10px"><button class="btn" id="tuneBtn" style="width:100%">Tune for this phone</button><div class="small dim" id="tuneOut" style="margin-top:6px">Times a few iterations of the current spot at different core counts and keeps the fastest. The result is saved; no need to repeat it.</div></div></div>
+ <div class="panel" id="savedPanel"><h2>Saved solves</h2><div class="row"><div class="grow small dim">Open a saved solve (.pfs file) that was solved on a computer. The flop and turns open from the file; a river you pick is solved here on the phone.</div></div><div class="row" style="margin-top:8px"><button class="btn grow" id="savedBtn">Open a saved solve</button></div></div>
  <div class="bottom"><div><button class="btn pri big" id="solveBtn">Solve</button></div></div>
 </div>
 
@@ -311,7 +311,7 @@ function flopSizesText(){const a=normSizeList(ST.sizes.flop[0]),b=normSizeList(S
 function applyFlopSizes(){if(!flopSizesDirty)return;const v=parseFlopSizes($("flopSizes").value);if(!v)throw new Error("Flop bet sizes not understood. Use sizes like 30 or 30, 75 (% of pot), or leave empty for no flop bets.");ST.sizes.flop[0]=v[0];ST.sizes.flop[1]=v[1];flopSizesDirty=false}
 
 function drawSetup(){
- $("coreNote").textContent="v35 · "+(MT_OK?HC+" cores":"1 core");
+ $("coreNote").textContent="v36 · "+(MT_OK?HC+" cores":"1 core");
  $("spotName").textContent=ST.spotName;$("spotSub").textContent=ST.spotSub;$("libBtn").style.display=isPLO()?"none":"";
  $("gamePanel").style.display=NAT?"":"none";$("games").innerHTML=GAMES.map(([k,l])=>'<button class="chip'+(ST.game==k?" on":"")+'" data-game="'+k+'">'+l+'<\/button>').join("");
  $("gameNote").textContent=isPLO()?"Pot-limit: no bet or raise is bigger than the pot, and a hand uses exactly two of its hole cards. Every street stops at the flop accuracy target below.":"";

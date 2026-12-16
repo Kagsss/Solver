@@ -1,5 +1,5 @@
 // Keeps the app available offline and lets it use every core.
-const C="pfs-v5",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
+const C="pfs-v6",FILES=["./","index.html","manifest.webmanifest","icon-192.png","icon-512.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)))});
 self.addEventListener("activate",e=>e.waitUntil(Promise.all([self.clients.claim(),caches.keys().then(k=>Promise.all(k.filter(x=>x!=C).map(x=>caches.delete(x))))])));
 function iso(r){if(!r||r.status===0)return r;const h=new Headers(r.headers);h.set("Cross-Origin-Opener-Policy","same-origin");h.set("Cross-Origin-Embedder-Policy","require-corp");h.set("Cross-Origin-Resource-Policy","same-origin");return new Response(r.body,{status:r.status,statusText:r.statusText,headers:h})}
